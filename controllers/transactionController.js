@@ -15,6 +15,12 @@ const createTransaction = async (req, res) => {
       return res.status(400).json({ message: 'Table ID and Payment Method are required.' });
     }
 
+    const rawCustomerName =
+      typeof req.body.customerName === 'string'
+        ? req.body.customerName.replace(/[\r\n]+/g, ' ').trim().slice(0, 100)
+        : '';
+    const customerName = rawCustomerName || `Table ${tableId}`;
+
     // 2. Look up the table securely in the DB and populate the food prices
     const table = await Table.findOne({ tableId }).populate('currentOrder.menuItemId');
     
@@ -55,6 +61,7 @@ const createTransaction = async (req, res) => {
     const transaction = await Transaction.create({
       receiptId,
       tableId,
+      customerName,
       items: validItems,
       subtotal: Math.round(subtotal),
       total: Math.round(total),
@@ -65,6 +72,7 @@ const createTransaction = async (req, res) => {
     await Bill.create({
       receiptId,
       tableNumber: String(tableId),
+      customerName,
       paymentMethod,
       items: billItems,
       totalAmount: Math.round(total),
