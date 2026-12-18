@@ -9,6 +9,11 @@ const billSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  customerName: {
+    type: String,
+    trim: true,
+    default: '',
+  },
   paymentMethod: {
     type: String,
     enum: ['Cash', 'Card', 'UPI'],

@@ -10,6 +10,11 @@ const transactionSchema = new mongoose.Schema({
     type: Number, 
     required: true 
   },
+  customerName: {
+    type: String,
+    trim: true,
+    default: ''
+  },
   items: [{
     menuItemId: { 
       type: mongoose.Schema.Types.ObjectId, 
