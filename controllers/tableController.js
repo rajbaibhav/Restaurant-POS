@@ -165,6 +165,50 @@ const createTable = async (req, res) => {
   }
 };
 
+// @desc    Create multiple sequential tables in one batch
+// @route   POST /tables/batch
+// @access  Private (Admin only)
+const createTablesBatch = async (req, res) => {
+  try {
+    const { count, label, status } = req.body || {};
+    const parsedCount = (typeof count === 'boolean' || Array.isArray(count)) ? NaN : Number(count);
+
+    if (!Number.isInteger(parsedCount) || parsedCount < 1 || parsedCount > 20) {
+      return res.status(400).json({ message: 'Count must be an integer between 1 and 20' });
+    }
+
+    let initialStatus = 'AVAILABLE';
+    if (status !== undefined && String(status).trim() !== '') {
+      const normalizedStatus = String(status).trim().toUpperCase();
+      if (!['AVAILABLE', 'RESERVED'].includes(normalizedStatus)) {
+        return res.status(400).json({ message: 'Invalid status. Allowed: AVAILABLE, RESERVED' });
+      }
+      initialStatus = normalizedStatus;
+    }
+
+    const cleanLabel = typeof label === 'string' ? label.trim() : '';
+
+    const highestTable = await Table.findOne().sort({ tableId: -1 }).lean();
+    const maxId = highestTable ? Number(highestTable.tableId) : 0;
+
+    const tablesToCreate = Array.from({ length: parsedCount }, (_, i) => ({
+      tableId: maxId + i + 1,
+      label: cleanLabel,
+      status: initialStatus,
+      currentOrder: []
+    }));
+
+    const createdTables = await Table.insertMany(tablesToCreate);
+
+    res.status(201).json({
+      message: `Created ${createdTables.length} table(s) successfully`,
+      tables: createdTables
+    });
+  } catch (error) {
+    res.status(400).json({ message: 'Failed to create tables', error: error.message });
+  }
+};
+
 // @desc    Update table details (label, status)
 // @route   PUT /api/tables/:id
 // @access  Private (Admin only)
@@ -203,7 +247,16 @@ const updateTable = async (req, res) => {
 // @access  Private (Admin only)
 const deleteTable = async (req, res) => {
   try {
-    const table = await Table.findOne({ tableId: req.params.id });
+    const parsedId = Number(req.params.id);
+    if (!Number.isInteger(parsedId) || parsedId <= 0) {
+      return res.status(400).json({ message: 'Invalid table ID' });
+    }
+
+    if (parsedId <= 7) {
+      return res.status(400).json({ message: 'Core tables 1 to 7 cannot be deleted' });
+    }
+
+    const table = await Table.findOne({ tableId: parsedId });
 
     if (!table) {
       return res.status(404).json({ message: 'Table not found' });
@@ -217,7 +270,7 @@ const deleteTable = async (req, res) => {
     await table.deleteOne();
 
     res.json({
-      message: `Table ${req.params.id} deleted successfully`
+      message: `Table ${parsedId} deleted successfully`
     });
   } catch (error) {
     res.status(500).json({ message: 'Failed to delete table', error: error.message });
@@ -230,6 +283,7 @@ module.exports = {
   generateRunningBill,
   clearTable,
   createTable,
+  createTablesBatch,
   updateTable,
   deleteTable
 };
