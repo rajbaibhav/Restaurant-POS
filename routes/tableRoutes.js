@@ -6,6 +6,7 @@ const {
   generateRunningBill, 
   clearTable,
   createTable,
+  createTablesBatch,
   updateTable,
   deleteTable
 } = require('../controllers/tableController');
@@ -15,6 +16,9 @@ const { protect, authorizeRole } = require('../middleware/authMiddleware');
 router.route('/')
   .get(protect, getTables)
   .post(protect, authorizeRole('admin'), createTable);
+
+// Route: /tables/batch
+router.post('/batch', protect, authorizeRole('admin'), createTablesBatch);
 
 // Route: /api/tables/:id
 // Update or delete table config
